@@ -65,6 +65,9 @@
     return '<span class="rating">' + icon("star", "fill") + a.rating.toFixed(1) +
       (withCount ? ' <span class="n">(' + a.ratingCount.toLocaleString("ja-JP") + "件)</span>" : "") + "</span>";
   }
+  function canAutoplay() {
+    return !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }
   function storeButton(a, cls) {
     var url = storeUrl(a);
     if (!url) return '<span class="btn ' + (cls || "") + '" aria-disabled="true">' + icon("clock") + "近日公開</span>";
@@ -146,7 +149,7 @@
     }
     var games = APPS.filter(function (a) { return a.group === "game"; }).map(link).join("");
     var tools = APPS.filter(function (a) { return a.group === "tool"; }).map(link).join("");
-    return '<div class="sidebar-title">Eiki Ogawa Apps</div>' +
+    return '<a class="sidebar-title" href="' + ROOT + '">Eiki Ogawa Apps</a>' +
       '<a class="side-link' + (PAGE === "home" ? " active" : "") + '" href="' + ROOT + '">' + icon("home") + "ホーム</a>" +
       '<div class="side-group">ゲーム</div>' + games +
       '<div class="side-group">ツール</div>' + tools +
@@ -205,8 +208,12 @@
 
   /* ---------- home ---------- */
   function renderHome(el) {
-    var deep = bySlug("deep-sea");
+    var hai = bySlug("hainomiya");
     var rogue = bySlug("dungeon-rogue");
+    var hero = bySlug("hitohude-hero");
+    function rated(a) {
+      return '<span class="badge dark">' + icon("star", "fill") + " " + a.rating.toFixed(1) + '</span><span class="badge dark">評価 ' + a.ratingCount.toLocaleString("ja-JP") + "件</span>";
+    }
 
     el.innerHTML =
       '<h1 class="visually-hidden">Eiki Ogawa Apps</h1>' +
@@ -215,10 +222,9 @@
       '<section class="pickup" aria-labelledby="pickup-h">' +
       '<h2 class="section-label" id="pickup-h">ピックアップ</h2>' +
       '<div class="spotlight">' +
-      spotHtml(deep, [img(deep, "hero.webp")], "深海へ潜る",
-        '<span class="badge dark">NEW</span><span class="badge dark">' + icon("ok") + "配信中</span>") +
-      spotHtml(rogue, [img(rogue, "icon.webp")], "百層の森へ",
-        '<span class="badge dark">' + icon("star", "fill") + " " + rogue.rating.toFixed(1) + "</span><span class=\"badge dark\">評価 " + rogue.ratingCount.toLocaleString("ja-JP") + "件</span>") +
+      spotVideoHtml(hero, "なぞって斬る") +
+      spotHtml(rogue, [img(rogue, "icon.webp")], "百層の森へ", rated(rogue)) +
+      spotHtml(hai, [img(hai, "icon.webp")], "村の謎を調べる", rated(hai)) +
       "</div></section>" +
 
       '<section class="container" id="apps" aria-labelledby="apps-h">' +
@@ -283,6 +289,23 @@
       '<div><div class="spot-en">' + esc(a.nameEn) + "</div><h3>" + esc(a.name) + "</h3></div></div>" +
       "<p>" + esc(a.tagline) + "</p>" +
       '<span class="spot-cta">' + esc(cta) + " " + icon("arrow") + "</span></a>";
+  }
+
+  /* 動画つきの横長ピックアップ（新作用）。左に文言、右に盤面の動画 */
+  function spotVideoHtml(a, cta) {
+    if (!a || !a.video || !a.video.board) return "";
+    var v = a.video;
+    return '<a class="spot spot-wide" href="' + appUrl(a) + '" style="--accent:' + esc(a.accent) + '">' +
+      '<div class="spot-text">' +
+      '<div class="badges"><span class="badge dark">NEW</span>' +
+      '<span class="badge dark">' + icon(a.status === "live" ? "ok" : "clock") + (a.status === "live" ? "配信中" : "近日公開") + "</span></div>" +
+      '<div class="spot-head"><img class="app-icon" src="' + img(a, "icon.webp") + '" alt="" width="54" height="54" />' +
+      '<div><div class="spot-en">' + esc(a.nameEn) + "</div><h3>" + esc(a.name) + "</h3></div></div>" +
+      '<p class="spot-sub">' + esc(a.subtitle) + "</p>" +
+      "<p>" + esc(a.tagline) + "</p>" +
+      '<span class="spot-cta">' + esc(cta) + " " + icon("arrow") + "</span></div>" +
+      '<div class="spot-video"><video src="' + img(a, v.board) + '" poster="' + img(a, v.boardPoster) + '" muted loop playsinline preload="metadata"' +
+      (canAutoplay() ? " autoplay" : "") + ' aria-hidden="true" tabindex="-1"></video></div></a>';
   }
 
   function initAppList(root) {
@@ -359,7 +382,8 @@
     var next = APPS[(i + 1) % APPS.length];
     el.style.setProperty("--accent", a.accent);
 
-    var tabs = [["screenshots", "スクリーンショット"], ["overview", "概要"]];
+    var tabs = a.video ? [["video", "動画"]] : [];
+    tabs.push(["screenshots", "スクリーンショット"], ["overview", "概要"]);
     if (a.crew) tabs.push(["crew", "クルー"]);
     if (a.bestiary) tabs.push(["bestiary", "図鑑"]);
     tabs.push(["features", "特徴"], ["info", "詳細情報"]);
@@ -400,6 +424,7 @@
         return '<a href="#' + t[0] + '"' + (k === 0 ? ' class="active"' : "") + ">" + t[1] + "</a>";
       }).join("") + "</nav>" +
 
+      videoHtml(a) +
       '<section class="container" id="screenshots"><div class="container-head"><div><h2>スクリーンショット</h2><p>画像を選ぶと拡大して見られます。</p></div>' +
       '<div class="toolbar"><button class="icon-btn" type="button" data-scroll="-1" aria-label="前へ">' + icon("left") + "</button>" +
       '<button class="icon-btn" type="button" data-scroll="1" aria-label="次へ">' + icon("right") + "</button></div></div>" +
@@ -450,6 +475,16 @@
     initShots(el, a);
     initTabs(el);
     initShare(el, a);
+  }
+
+  /* プレイ動画（音声なし・ループ） */
+  function videoHtml(a) {
+    var v = a.video;
+    if (!v) return "";
+    return '<section class="container" id="video"><div class="container-head"><div><h2>プレイ動画</h2><p>実際の遊び方を30秒で紹介します。</p></div></div>' +
+      '<div class="container-body"><div class="promo-video" style="aspect-ratio:' + v.w + "/" + v.h + '">' +
+      '<video src="' + img(a, v.src) + '" poster="' + img(a, v.poster) + '" width="' + v.w + '" height="' + v.h + '" muted loop playsinline controls preload="metadata"' +
+      (canAutoplay() ? " autoplay" : "") + ' aria-label="' + esc(a.name) + ' のプレイ動画"></video></div></div></section>';
   }
 
   /* 深海戦航: クルー紹介 */

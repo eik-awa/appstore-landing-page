@@ -119,6 +119,25 @@
     var scrim = document.createElement("div");
     scrim.className = "scrim";
 
+    /* スマホ用: 画面下に浮かぶメニューボタンと、詳細ページの入手バー */
+    var fab = document.createElement("button");
+    fab.className = "fab-menu";
+    fab.type = "button";
+    fab.setAttribute("aria-label", "メニューを開く");
+    fab.innerHTML = icon("menu") + "<span>メニュー</span>";
+
+    var curApp = CURRENT ? bySlug(CURRENT) : null;
+    var dock = null;
+    if (curApp) {
+      dock = document.createElement("div");
+      dock.className = "dock";
+      dock.innerHTML =
+        '<img class="dock-icon" src="' + img(curApp, "icon.webp") + '" alt="" width="40" height="40" />' +
+        '<span class="dock-name"><b>' + esc(curApp.name) + "</b><small>" + esc(curApp.price || (curApp.status === "live" ? "無料（広告あり）" : "近日公開")) + "</small></span>" +
+        storeButton(curApp, "dock-btn");
+      body.classList.add("has-dock");
+    }
+
     content.parentNode.insertBefore(nav, content);
     content.parentNode.insertBefore(layout, content);
     layout.appendChild(side);
@@ -126,6 +145,8 @@
     main.appendChild(content);
     main.appendChild(footer);
     body.appendChild(scrim);
+    body.appendChild(fab);
+    if (dock) body.appendChild(dock);
 
     var menuBtn = nav.querySelector(".nav-menu-btn");
     function setNav(open) {
@@ -133,6 +154,15 @@
       menuBtn.setAttribute("aria-expanded", String(open));
     }
     menuBtn.addEventListener("click", function () { setNav(!body.classList.contains("nav-open")); });
+    fab.addEventListener("click", function () { setNav(!body.classList.contains("nav-open")); });
+    /* 上のバーが画面から消えたら浮かぶメニューを出す */
+    var fabShown = false;
+    function onScroll() {
+      var show = window.scrollY > 48;
+      if (show !== fabShown) { fabShown = show; body.classList.toggle("scrolled", show); }
+    }
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
     scrim.addEventListener("click", function () { setNav(false); });
     side.addEventListener("click", function (e) { if (e.target.closest("a")) setNav(false); });
     document.addEventListener("keydown", function (e) { if (e.key === "Escape") setNav(false); });
@@ -223,13 +253,13 @@
       '<h2 class="section-label" id="pickup-h">ピックアップ</h2>' +
       '<div class="spotlight">' +
       spotVideoHtml(hero, "なぞって斬る") +
-      spotHtml(rogue, [img(rogue, "icon.webp")], "百層の森へ", rated(rogue)) +
+      spotHtml(rogue, [img(rogue, "icon.webp")], "百層の森へ", rated(rogue), phoneVideo(rogue)) +
       spotHtml(hai, [img(hai, "icon.webp")], "村の謎を調べる", rated(hai)) +
-      "</div></section>" +
+      '</div><div class="spot-dots" aria-hidden="true"></div></section>' +
 
       '<section class="container" id="apps" aria-labelledby="apps-h">' +
       '<div class="container-head"><div><h2 id="apps-h">アプリ<span class="count" id="apps-count">(' + APPS.length + ")</span></h2>" +
-      "<p>カードを選ぶと詳細ページに移動します。</p></div>" +
+      "<p>アプリを選ぶと詳細ページに移動します。</p></div>" +
       '<div class="toolbar">' +
       '<div class="segmented" role="group" aria-label="種類で絞り込む">' +
       '<button type="button" data-filter="all" aria-pressed="true">すべて</button>' +
@@ -256,6 +286,7 @@
       "</div>";
 
     initAppList(el);
+    initSpotlight(el);
   }
 
   /* ページ最上部のアプリ一覧: アイコンだけをレンガ積みに並べ、横へゆっくり流す */
@@ -281,8 +312,16 @@
     return '<nav class="container brickwall" aria-label="アプリ一覧">' + html + "</nav>";
   }
 
-  function spotHtml(a, bgs, cta, badges) {
-    return '<a class="spot" href="' + appUrl(a) + '">' +
+  /* ピックアップ用: 端末画面だけを切り抜いた縦長の動画 */
+  function phoneVideo(a) {
+    var v = a.video;
+    if (!v || !v.phone) return "";
+    return '<div class="spot-phone"><video src="' + img(a, v.phone) + '" poster="' + img(a, v.phonePoster) + '" muted loop playsinline preload="metadata"' +
+      (canAutoplay() ? " autoplay" : "") + ' aria-hidden="true" tabindex="-1"></video></div>';
+  }
+
+  function spotHtml(a, bgs, cta, badges, media) {
+    return '<a class="spot' + (media ? " has-phone" : "") + '" href="' + appUrl(a) + '">' + (media || "") +
       '<div class="spot-bg">' + bgs.map(function (s) { return '<img src="' + s + '" alt="" loading="lazy" />'; }).join("") + "</div>" +
       '<div class="badges">' + badges + "</div>" +
       '<div class="spot-head"><img class="app-icon" src="' + img(a, "icon.webp") + '" alt="" width="54" height="54" />' +
@@ -308,11 +347,87 @@
       (canAutoplay() ? " autoplay" : "") + ' aria-hidden="true" tabindex="-1"></video></div></a>';
   }
 
+  /*
+   * ピックアップのループ（スマホ幅で横スクロールになるときだけ）
+   * 前後に1周分の複製を置き、端の複製まで来たら同じ位置の本物へ瞬時に戻す。
+   * 5秒ごとに次へ送る。触っている間と、その後しばらくは止める。
+   */
+  function initSpotlight(root) {
+    var track = root.querySelector(".spotlight");
+    var dotsEl = root.querySelector(".spot-dots");
+    if (!track) return;
+    var items = Array.prototype.slice.call(track.children);
+    var n = items.length;
+    if (n < 2) return;
+    var mq = window.matchMedia ? window.matchMedia("(max-width: 860px)") : { matches: false };
+
+    function clone(node) {
+      var c = node.cloneNode(true);
+      c.classList.add("spot-clone");
+      c.setAttribute("aria-hidden", "true");
+      c.setAttribute("tabindex", "-1");
+      return c;
+    }
+    items.forEach(function (it) { track.appendChild(clone(it)); });
+    items.slice().reverse().forEach(function (it) { track.insertBefore(clone(it), track.firstChild); });
+
+    dotsEl.innerHTML = items.map(function () { return "<span></span>"; }).join("");
+    var dots = Array.prototype.slice.call(dotsEl.children);
+
+    function step() { return items[1].offsetLeft - items[0].offsetLeft; }
+    function setW() { return step() * n; }
+    function jump(left) {
+      track.style.scrollSnapType = "none";
+      track.style.scrollBehavior = "auto";
+      track.scrollLeft = left;
+      void track.offsetWidth;
+      track.style.scrollSnapType = "";
+      track.style.scrollBehavior = "";
+    }
+    function index() { return ((Math.round(track.scrollLeft / step()) % n) + n) % n; }
+    function paint() {
+      var k = index();
+      dots.forEach(function (d, i) { d.classList.toggle("on", i === k); });
+    }
+    function wrap() {
+      if (!mq.matches) return;
+      var w = setW(), s = step(), x = track.scrollLeft;
+      if (x < w - s / 2) jump(x + w);
+      else if (x >= 2 * w - s / 2) jump(x - w);
+      paint();
+    }
+    function reset() { if (mq.matches) { jump(setW()); paint(); } }
+
+    var settle;
+    track.addEventListener("scroll", function () {
+      paint();
+      clearTimeout(settle);
+      settle = setTimeout(wrap, 140);
+    }, { passive: true });
+
+    var holdUntil = 0;
+    function hold() { holdUntil = Date.now() + 7000; }
+    ["pointerdown", "touchstart", "wheel", "focusin"].forEach(function (ev) { track.addEventListener(ev, hold, { passive: true }); });
+    if (canAutoplay()) {
+      setInterval(function () {
+        if (!mq.matches || document.hidden || Date.now() < holdUntil) return;
+        var r = track.getBoundingClientRect();
+        if (r.bottom < 0 || r.top > window.innerHeight) return;
+        track.scrollBy({ left: step(), behavior: "smooth" });
+      }, 5000);
+    }
+    if (mq.addEventListener) mq.addEventListener("change", reset);
+    window.addEventListener("resize", function () { clearTimeout(settle); settle = setTimeout(wrap, 140); });
+    reset();
+  }
+
   function initAppList(root) {
     var bodyEl = root.querySelector("#apps-body");
     var countEl = root.querySelector("#apps-count");
     var sortEl = root.querySelector("#sort");
     var state = { filter: "all", sort: "rec", view: store("apps-view") === "table" ? "table" : "cards" };
+    // スマホ幅ではテーブルを使わず、常にリスト（カードをCSSで行に組み替えたもの）で見せる
+    var narrow = window.matchMedia ? window.matchMedia("(max-width: 720px)") : { matches: false };
 
     function list() {
       var items = APPS.filter(function (a) { return state.filter === "all" || a.group === state.filter; });
@@ -332,7 +447,7 @@
       var items = list();
       countEl.textContent = "(" + items.length + ")";
       if (!items.length) { bodyEl.innerHTML = '<p class="empty">該当するアプリはありません</p>'; return; }
-      if (state.view === "cards") {
+      if (state.view === "cards" || narrow.matches) {
         bodyEl.innerHTML = '<div class="cards">' + items.map(function (a) {
           return '<a class="card" href="' + appUrl(a) + '">' +
             '<div class="card-top"><img class="app-icon" src="' + img(a, "icon.webp") + '" alt="" width="60" height="60"' + vt("icon-" + a.slug) + " />" +
@@ -370,6 +485,7 @@
     });
 
     press(null, "data-view", state.view);
+    if (narrow.addEventListener) narrow.addEventListener("change", render);
     render();
   }
 
@@ -392,7 +508,7 @@
       ["開発者", esc(DEV.name)],
       ["カテゴリ", esc(a.category)],
       ["ジャンル", esc(a.genre)],
-      ["価格", a.status === "live" ? "無料（広告あり）" : "未定"],
+      ["価格", esc(a.price || (a.status === "live" ? "無料（広告あり）" : "未定"))],
       ["対応端末", esc(a.devices)],
       ["必要条件", esc(a.requires || "未定")],
       ["年齢制限", esc(a.age || "未定")],
@@ -481,9 +597,9 @@
   function videoHtml(a) {
     var v = a.video;
     if (!v) return "";
-    return '<section class="container" id="video"><div class="container-head"><div><h2>プレイ動画</h2><p>実際の遊び方を30秒で紹介します。</p></div></div>' +
+    return '<section class="container" id="video"><div class="container-head"><div><h2>プレイ動画</h2><p>実際の遊び方を30秒ほどで紹介します。</p></div></div>' +
       '<div class="container-body"><div class="promo-video" style="aspect-ratio:' + v.w + "/" + v.h + '">' +
-      '<video src="' + img(a, v.src) + '" poster="' + img(a, v.poster) + '" width="' + v.w + '" height="' + v.h + '" muted loop playsinline controls preload="metadata"' +
+      '<video src="' + img(a, v.src) + '" poster="' + img(a, v.poster) + '" width="' + v.w + '" height="' + v.h + '" muted loop playsinline disablepictureinpicture disableremoteplayback preload="auto"' +
       (canAutoplay() ? " autoplay" : "") + ' aria-label="' + esc(a.name) + ' のプレイ動画"></video></div></div></section>';
   }
 

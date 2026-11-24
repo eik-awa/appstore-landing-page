@@ -50,6 +50,7 @@ body {
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
   font-feature-settings: "palt" 1;
+  padding-top: var(--topnav-h);
 }
 img { display: block; max-width: 100%; }
 a { color: var(--blue); text-decoration: none; }
@@ -62,8 +63,9 @@ svg.i.fill { fill: currentColor; stroke: none; }
 :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 6px; }
 
 /* ---------- Top navigation ---------- */
+/* iOS Safari でも確実に残るよう fixed にし、その分 body を下げる */
 .topnav {
-  position: sticky; top: 0; z-index: 50;
+  position: fixed; top: 0; left: 0; right: 0; z-index: 50;
   height: var(--topnav-h);
   display: flex; align-items: center; gap: 12px;
   padding: 0 16px;
@@ -312,14 +314,36 @@ svg.i.fill { fill: currentColor; stroke: none; }
 .spot .spot-cta svg.i { transition: transform .2s; }
 .spot:hover .spot-cta svg.i { transform: translateX(4px); }
 .spot .badges { position: absolute; top: 20px; left: 26px; display: flex; gap: 6px; }
+/* 端末画面の動画（ダンジョンローグ） */
+.spot.has-phone { padding-right: 176px; }
+.spot-phone {
+  position: absolute; top: 20px; bottom: 20px; right: 26px; aspect-ratio: 360 / 754; border-radius: 16px; overflow: hidden;
+  background: #0b120d; box-shadow: 0 0 0 1px #ffffff2e, 0 16px 36px rgba(0, 0, 0, .5);
+  transition: transform .5s var(--ease);
+}
+.spot-phone video { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.spot.has-phone:hover .spot-phone { transform: translateY(-4px); }
+.spot-phone video::-webkit-media-controls, .spot-phone video::-webkit-media-controls-start-playback-button { display: none !important; -webkit-appearance: none; }
+
+/* ループ用の複製と、位置を示す点（横スクロールになるスマホ幅だけ） */
+.spot-clone { display: none; }
+.spot-dots { display: none; }
 @media (max-width: 860px) {
   .spotlight { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -24px 20px; padding: 0 24px 4px; scroll-padding: 0 24px; scrollbar-width: none; }
   .spotlight::-webkit-scrollbar { display: none; }
-  .spot { flex: 0 0 min(86%, 440px); scroll-snap-align: start; min-height: 228px; padding: 18px; }
+  .spotlight { gap: 32px; }
+  .spot { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; min-height: 228px; padding: 18px; }
   .spot .badges { top: 16px; left: 18px; }
   .spot h3 { font-size: 21px; }
   .spot p { font-size: 13px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .spot-head img { width: 46px; height: 46px; }
+  .spot-clone { display: flex; }
+  .spot.has-phone { padding-right: 18px; }
+  .spot-phone { top: 56px; bottom: auto; right: auto; left: 50%; height: 270px; transform: translateX(-50%); border-radius: 14px; }
+  .spot.has-phone:hover .spot-phone { transform: translateX(-50%); }
+  .spot-dots { display: flex; justify-content: center; gap: 6px; margin: -6px 0 18px; }
+  .spot-dots span { width: 6px; height: 6px; border-radius: 3px; background: var(--line-strong); transition: width .3s var(--ease), background .3s; }
+  .spot-dots span.on { width: 18px; background: var(--text-2); }
 }
 @media (max-width: 720px) { .spotlight { margin: 0 -16px 16px; padding: 0 16px 4px; scroll-padding: 0 16px; } }
 
@@ -487,6 +511,10 @@ table.apps .t-app img { width: 32px; height: 32px; }
 }
 
 /* ---------- Detail: video ---------- */
+/* 操作ボタンを出さず、画面の一部として流しっぱなしにする */
+.promo-video video, .spot-video video { pointer-events: none; }
+.promo-video video::-webkit-media-controls, .spot-video video::-webkit-media-controls,
+.promo-video video::-webkit-media-controls-start-playback-button, .spot-video video::-webkit-media-controls-start-playback-button { display: none !important; -webkit-appearance: none; }
 .promo-video { max-width: 960px; margin: 0 auto; border-radius: 14px; overflow: hidden; background: #120b09;
   box-shadow: 0 0 0 1px rgba(0, 7, 22, .08), 0 10px 28px rgba(0, 7, 22, .14); }
 .promo-video video { display: block; width: 100%; height: 100%; object-fit: cover; }
@@ -604,7 +632,6 @@ table.apps .t-app img { width: 32px; height: 32px; }
 @media (max-width: 560px) { .pager { grid-template-columns: 1fr; } .pager img { width: 36px; height: 36px; } }
 
 .mini-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(200px, 44%), 1fr)); gap: 10px; }
-@media (max-width: 520px) { .mini { padding: 8px 10px; gap: 10px; } .mini img { width: 34px; height: 34px; } }
 .mini {
   display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); color: var(--text);
   transition: border-color .2s, background .2s;
@@ -675,7 +702,127 @@ table.apps .t-app img { width: 32px; height: 32px; }
 @keyframes vt-out { to { opacity: 0; } }
 @keyframes vt-in { from { opacity: 0; transform: translateY(10px); } }
 
+/* ==========================================================================
+   スマホ向けの調整（720px 以下）
+   PC のカード一覧は縦長スクショを小さく切り抜くため、スマホでは意味をなさない。
+   App Store の検索結果のような「アイコン＋名前＋ひとこと」の行に組み替える。
+   ========================================================================== */
+@media (max-width: 720px) {
+  /* 最上部のアイコン壁は1段だけにして、ピックアップを早く見せる */
+  .brickwall { --t: 60px; --gap: 14px; padding: 12px 0 14px; }
+  .brick-row + .brick-row { display: none; }
+
+  /* 最初の1画面はピックアップ。アイコンの列はその下へ回す */
+  body[data-page="home"] .content { display: flex; flex-direction: column; }
+  body[data-page="home"] .content > * { order: 2; }
+  body[data-page="home"] .content > .pickup { order: 0; }
+  body[data-page="home"] .content > .brickwall { order: 1; }
+
+  /* ひとふで勇者の枠: 盤面の動画は正方形。画面の高さが足りなければ小さくして、枠ごと1画面に収める */
+  .spot-video {
+    align-self: center; width: min(calc(100% - 24px), calc(100svh - 400px)); min-width: 200px;
+    height: auto; aspect-ratio: 1; margin: 12px auto; border-radius: 14px;
+  }
+  .spot-wide .spot-text { padding: 2px 18px 18px; }
+
+  /* ツールバー: 絞り込みと並び順を1行に。表示切り替えは出さない（スマホは常にリスト） */
+  .container-head:has(.toolbar) { flex-direction: column; align-items: stretch; }
+  .toolbar { flex-wrap: nowrap; gap: 8px; }
+  .toolbar .segmented { flex: 1; min-width: 0; }
+  .toolbar .segmented button { flex: 1; padding: 0 8px; }
+  .toolbar .segmented.icons { display: none; }
+  .toolbar .select { flex: none; }
+
+  /* アプリ一覧: 1列のリスト */
+  .cards { grid-template-columns: 1fr; gap: 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--bg-elev); }
+  .card {
+    display: grid; grid-template-columns: 60px minmax(0, 1fr) 16px; column-gap: 14px; row-gap: 4px; align-items: center;
+    padding: 14px; border: 0; border-radius: 0; border-bottom: 1px solid var(--line);
+  }
+  .card:last-child { border-bottom: 0; }
+  .card:hover { transform: none; box-shadow: none; background: var(--bg-hover); }
+  .card:active { background: var(--blue-soft); }
+  .card-top { display: contents; }
+  .card-top > img { grid-column: 1; grid-row: 1 / 4; align-self: start; width: 60px; height: 60px; }
+  .card-top > div { grid-column: 2; min-width: 0; }
+  .card-name { font-size: 15px; display: flex; align-items: center; gap: 6px; }
+  .card-name .badge { font-size: 10px; padding: 0 6px; line-height: 18px; height: auto; }
+  .card-shots { display: none; }
+  .card-sub {
+    grid-column: 2; font-size: 12.5px; line-height: 1.55;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .card-foot { display: contents; }
+  .card-foot-l { grid-column: 2; gap: 12px; font-size: 12px; }
+  .card-foot-l .status, .card-foot-l .rating { font-size: 12px; }
+  .card .go { grid-column: 3; grid-row: 1 / 4; color: var(--text-3); }
+
+  /* 表示（テーブル）は使わないが、念のため横スクロールで崩れないように */
+  .table-wrap { margin: 0 -2px; }
+
+  /* 詳細: 区切り線は折り返すと行末に残るので出さない */
+  .app-hero .meta .sep { display: none; }
+
+  /* ほかのアプリ: アイコンを横に流す */
+  .mini-cards {
+    display: flex; gap: 6px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
+    margin: 0 -16px; padding: 2px 16px 4px; scroll-padding: 0 16px;
+  }
+  .mini-cards::-webkit-scrollbar { display: none; }
+  .mini { flex: 0 0 84px; flex-direction: column; gap: 6px; padding: 4px 2px; border: 0; text-align: center; scroll-snap-align: start; }
+  .mini:hover { background: none; }
+  .mini img { width: 64px; height: 64px; }
+  .mini { min-width: 0; }
+  .mini > span { display: block; width: 100%; min-width: 0; }
+  .mini br { display: none; }
+  .mini .nm, .mini .ct { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mini .nm { font-size: 12px; }
+  .mini .ct { font-size: 10.5px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
   @view-transition { navigation: none; }
+}
+
+/* ---------- スマホ: 上のバーは流し、下に浮かぶメニューと入手バー ---------- */
+.fab-menu, .dock { display: none; }
+@media (max-width: 720px) {
+  .topnav { position: absolute; }
+  html { scroll-padding-top: 64px; }
+  .tabs { top: 0; }
+  .flash { top: 12px; }
+  .sidebar { top: 0; z-index: 90; }
+  .scrim { inset: 0; z-index: 85; }
+
+  .fab-menu {
+    display: grid; place-items: center; align-content: center; gap: 4px;
+    position: fixed; z-index: 70; left: 14px;
+    bottom: calc(14px + env(safe-area-inset-bottom));
+    width: 62px; height: 62px; border: 0; border-radius: 14px;
+    background: var(--nav); color: var(--nav-text);
+    font-size: 10px; font-weight: 700; letter-spacing: .08em; cursor: pointer;
+    box-shadow: 0 6px 20px rgba(0, 7, 22, .28);
+    opacity: 0; transform: translateY(12px); pointer-events: none;
+    transition: opacity .2s, transform .25s var(--ease);
+  }
+  .fab-menu svg.i { width: 22px; height: 22px; }
+  body.scrolled .fab-menu { opacity: 1; transform: none; pointer-events: auto; }
+  body.nav-open .fab-menu { opacity: 0; pointer-events: none; }
+
+  .dock {
+    display: flex; align-items: center; gap: 10px;
+    position: fixed; z-index: 65; left: 0; right: 0; bottom: 0;
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+    background: color-mix(in srgb, var(--bg-elev) 92%, transparent);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border-top: 1px solid var(--line);
+  }
+  .dock-icon { width: 40px; height: 40px; border-radius: 10px; flex: none; }
+  .dock-name { display: grid; min-width: 0; flex: 1; line-height: 1.3; }
+  .dock-name b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dock-name small { font-size: 11px; color: var(--text-3); }
+  .dock .dock-btn { flex: none; height: 40px; padding: 0 16px; font-size: 13px; }
+  body.has-dock { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+  body.has-dock .fab-menu { bottom: calc(76px + env(safe-area-inset-bottom)); }
 }

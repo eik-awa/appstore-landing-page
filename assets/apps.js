@@ -10,8 +10,9 @@
  *      data-app と <title>/<meta> を書き換える
  *
  * status: "live"（配信中）または "soon"（近日公開）。
+ * price は任意。省略すると配信中は「無料（広告あり）」、近日公開は「未定」と出る。
  * rating / ratingCount は RATING_AS_OF 時点の App Store の値。
- * video は任意。詳細ページの先頭に動画を出し、board があればトップのピックアップにも使う。
+ * video は任意。詳細ページの先頭に動画を出す。board（正方形）か phone（縦長の端末画面）があればトップのピックアップにも使う。
  */
 
 window.RATING_AS_OF = "2026年11月23日";
@@ -31,8 +32,9 @@ window.APPS = [
     isNew: true,
     appStoreId: null, // TODO: 公開後に App Store の ID を入れ、status を "live" にする
     group: "game",
-    category: "パズル",
+    category: "カジュアル",
     genre: "一筆書きパズルRPG",
+    price: "無料",
     subtitle: "指一本でなぞって斬る、一筆書きパズルRPG",
     tagline: "勇者から指をはなさずになぞって剣を拾い集め、1本の線で敵をまとめて斬りぬける一筆書きパズルRPGです。",
     description: [
@@ -93,6 +95,7 @@ window.APPS = [
       { title: "仲間と装備を集める", body: "8種類の武器と5段階のレアリティ。仲間を連れて、未知の層を探索します。" },
       { title: "全10章・100層の旅", body: "森、湿原、遺跡、花の谷、水晶洞、焔、氷、雷、星。そして最後に夜の根が待っています。" },
     ],
+    video: { src: "promo.mp4", poster: "promo-poster.webp", w: 1280, h: 854, phone: "phone.mp4", phonePoster: "phone-poster.webp" },
     screenshots: [
       { src: "ss-1.webp", alt: "旅を、もっと深く。剣と仲間と、静かな冒険へ。", w: 640, h: 1385 },
       { src: "ss-2.webp", alt: "全十章・百層 霧渡りの森", w: 640, h: 1385 },

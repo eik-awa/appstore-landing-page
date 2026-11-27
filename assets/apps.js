@@ -28,9 +28,9 @@ window.APPS = [
     slug: "hitohude-hero",
     name: "ひとふで勇者",
     nameEn: "Hitohude Hero",
-    status: "soon",
+    status: "live",
     isNew: true,
-    appStoreId: null, // TODO: 公開後に App Store の ID を入れ、status を "live" にする
+    appStoreId: "6838216205",
     group: "game",
     category: "カジュアル",
     genre: "一筆書きパズルRPG",

@@ -562,6 +562,7 @@
       '<div class="container-body"><div class="features">' + a.features.map(function (f, k) {
         return '<div class="feature"><span class="num">' + String(k + 1).padStart(2, "0") + "</span><div><h3>" + esc(f.title) + "</h3><p>" + esc(f.body) + "</p></div></div>";
       }).join("") + "</div></div></section>" +
+      streamingHtml(a) +
 
       '<section class="container" id="info"><div class="container-head"><div><h2>詳細情報</h2></div></div>' +
       '<div class="container-body"><div class="kv">' + kv.map(function (p) {
@@ -594,6 +595,13 @@
   }
 
   /* プレイ動画（音声なし・ループ） */
+  /* 配信・動画投稿の可否(任意)。a.streaming に段落の配列を書くと「配信・動画投稿について」の節を出す。 */
+  function streamingHtml(a) {
+    if (!a.streaming || !a.streaming.length) return "";
+    return '<section class="container" id="streaming"><div class="container-head"><div><h2>配信・動画投稿について</h2></div></div>' +
+      '<div class="container-body"><div class="desc">' + a.streaming.map(function (p) { return "<p>" + esc(p) + "</p>"; }).join("") + "</div></div></section>";
+  }
+
   function videoHtml(a) {
     var v = a.video;
     if (!v) return "";

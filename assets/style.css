@@ -338,9 +338,11 @@ svg.i.fill { fill: currentColor; stroke: none; }
   .spot p { font-size: 13px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .spot-head img { width: 46px; height: 46px; }
   .spot-clone { display: flex; }
-  .spot.has-phone { padding-right: 18px; }
-  .spot-phone { top: 56px; bottom: auto; right: auto; left: 50%; height: 270px; transform: translateX(-50%); border-radius: 14px; }
-  .spot.has-phone:hover .spot-phone { transform: translateX(-50%); }
+  /* 端末の動画は文言の上に積む。絶対配置にすると、アプリ内ブラウザなど画面が低いときに枠が縮んでタイトルへ重なる */
+  .spot.has-phone { padding-top: 56px; padding-right: 18px; }
+  .spot-phone { position: relative; inset: auto; flex: none; height: clamp(200px, calc(100svh - 400px), 270px); margin: auto; border-radius: 14px; }
+  .spot.has-phone .spot-head { margin-top: 14px; }
+  .spot.has-phone:hover .spot-phone { transform: none; }
   .spot-dots { display: flex; justify-content: center; gap: 6px; margin: -6px 0 18px; }
   .spot-dots span { width: 6px; height: 6px; border-radius: 3px; background: var(--line-strong); transition: width .3s var(--ease), background .3s; }
   .spot-dots span.on { width: 18px; background: var(--text-2); }
